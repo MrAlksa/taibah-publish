@@ -88,7 +88,12 @@
 
   const I18N = {
     ar: {
-      doc_title: "نشر طيبة — مطابقة الأبحاث بالناشرين العالميين المعتمدين بجامعة طيبة",
+      hero_title: "بحثك يستحق المجلة الصحيحة",
+      hero_cta: "ابدأ التحليل",
+      stat_pubs: "ناشراً ووعاءً معتمداً",
+      stat_factors: "معايير لقياس الملاءمة",
+      stat_live: "رصد حي عبر DOAJ و Crossref",
+      doc_title: "نشر طيبة | مطابقة الأبحاث بالناشرين العالميين المعتمدين بجامعة طيبة",
       brand: "نشر طيبة",
       tagline: "ربط باحثي جامعة طيبة بالناشرين العالميين والإقليميين المعتمدين وتسريع القبول العلمي",
       upload_title: "1. ارفع مسودة البحث للتحليل التلقائي",
@@ -136,7 +141,7 @@
       weeks_est: "متوسط القرار: ~{w} أسابيع",
       apc_free: "الرسوم: 0 ريال",
       apc_paid: "الرسوم التقديرية: {apc} ريال",
-      words_range: "نطاق الكلمات: {min}–{max}",
+      words_range: "نطاق الكلمات: {min}-{max}",
       list_sep: "، ",
       score_label: "الملاءمة {pct}",
       msg_uploading: "جارٍ قراءة البحث وتحليل بنيته…",
@@ -145,7 +150,7 @@
       msg_done: "تمت مطابقة {n} ناشراً وإعداد {r} توصيات.",
       msg_err: "تعذّر التنفيذ: {detail}",
       disclaimer: "تنبيه معرفي: تشمل القائمة ناشرين عالميين معتمدين لدى جامعة طيبة (Elsevier, Springer Nature, Nature, Wiley, Taylor & Francis, IEEE, ACS, SAGE, Emerald, BMJ, Frontiers, PLOS, MDPI) إلى جانب مجلات الجامعة؛ تحقّق دائماً من استمرار فهرسة المجلة في Scopus/WoS ومن قوائم عمادة البحث العلمي قبل التقديم.",
-      footnote: "نشر طيبة — أداة مساعدة لباحثي جامعة طيبة لاختيار المجلات العالمية والإقليمية المعتمدة. بوابة الناشر وعمادة البحث العلمي هما المرجع الرسمي.",
+      footnote: "نشر طيبة: أداة مساعدة لباحثي جامعة طيبة لاختيار المجلات العالمية والإقليمية المعتمدة. بوابة الناشر وعمادة البحث العلمي هما المرجع الرسمي.",
       sev_blocker: "عائق قبول",
       sev_high: "أثر مرتفع",
       sev_quick_win: "تحسين سريع",
@@ -169,9 +174,9 @@
       disc_journals_title: "مجلات علمية حية مطابقة لموضوعك (DOAJ / Crossref)",
       disc_taibah_title: "أبحاث وباحثون من جامعة طيبة في نفس المجال",
       disc_official_title: "جهات التواصل الرسمية بجامعة طيبة والمكتبة الرقمية",
-      disc_empty_j: "لم تُرصد نتائج حية إضافية حالياً—اعتمد على القائمة المصنفة أعلاه.",
+      disc_empty_j: "لم تُرصد نتائج حية إضافية حالياً، اعتمد على القائمة المصنفة أعلاه.",
       disc_empty_t: "لم تُرصد أبحاث مطابقة بالاسم الدقيق؛ راسل dsr@taibahu.edu.sa لربطك بمجموعات القسم البحثية.",
-      no_filter_matches: "لا توجد مجلات مطابقة لهذا الفلتر—اختر «الكل» لعرض جميع الـ 34 وعاءً عالمياً وإقليمياً.",
+      no_filter_matches: "لا توجد مجلات مطابقة لهذا الفلتر، اختر «الكل» لعرض جميع الـ 34 وعاءً عالمياً وإقليمياً.",
       // Checklist phrases
       discipline_match: "التخصص: {discipline} ضمن نطاق المجلة",
       discipline_mismatch: "التخصص: تقبل {accepted} وليس {discipline}",
@@ -187,30 +192,35 @@
       speed_match: "السرعة: متوسط التحكيم ~{weeks} أسابيع ضمن هدفك",
       speed_slower: "السرعة: ~{weeks} أسابيع أبطأ من هدفك (≤ {target})",
       readiness_ok: "الجاهزية: عدد الكلمات ({words}) ومتطلبات الأخلاقيات مستوفاة",
-      word_count_out: "عدد الكلمات: {words} خارج النطاق ({min}–{max})",
+      word_count_out: "عدد الكلمات: {words} خارج النطاق ({min}-{max})",
       needs_irb_approval: "تشترط موافقة أخلاقيات البحث (IRB)",
       // Global recommendation phrases
       rec_taibah_affiliation: "أضف الصيغة الرسمية للانتساب في الصفحة الأولى: «Taibah University, Al-Madinah Al-Munawwarah, Saudi Arabia» لضمان احتساب النشر وأهلية دعم العمادة.",
-      rec_structured_abstract: "قسّم الملخص إلى بنية واضحة (الهدف، المنهجية، النتائج، الخلاصة) مع 4–6 كلمات مفتاحية؛ غيابها سبب شائع للرفض المكتبي السريع.",
+      rec_structured_abstract: "قسّم الملخص إلى بنية واضحة (الهدف، المنهجية، النتائج، الخلاصة) مع 4-6 كلمات مفتاحية؛ غيابها سبب شائع للرفض المكتبي السريع.",
       rec_irb_statement: "أضف فقرة صريحة لموافقة لجنة أخلاقيات البحث (IRB) وموافقة المشاركين في قسم المنهجية قبل الرفع.",
       rec_expand_manuscript: "عدد الكلمات ({words}) قصير نسبياً لمعظم المجلات؛ وسّع قسم المناقشة ومقارنة الدراسات السابقة إلى 3,000+ كلمة.",
       rec_trim_manuscript: "عدد الكلمات ({words}) مرتفع؛ اختصر المقدمة والجداول المكررة دون 8,000 كلمة لتفادي رفض الحدود الشكلية.",
       rec_strengthen_refs: "عدد المراجع المرصود ({count}) منخفض؛ عزّز المراجعة بمراجع حديثة (آخر 5 سنوات) بأرقام DOI لرفع ثقة المحكمين.",
       rec_data_availability: "أضف فقرة «Data Availability Statement» و«Author Contributions (CRediT)» في نهاية الورقة؛ المجلات العالمية تطلبهما عند الإرسال.",
       rec_add_orcid: "اربط معرف ORCID لجميع المؤلفين في صفحة العنوان؛ مجلات Elsevier وTaylor & Francis وIEEE تتطلبه قبل بدء التحكيم.",
-      rec_no_eligible_matches: "لا توجد مجلة مؤهلة حالياً وفق القيود المختارة—راجع التخصص أو اللغة أو ميزانية الرسوم أعلاه.",
-      rec_taibah_fast_path: "أفضل خيار مؤهل لك ({journal}) لا يفرض رسوم نشر أو مشمول بمسار جامعة طيبة—راجع تنسيقه وأرسله أولاً.",
+      rec_no_eligible_matches: "لا توجد مجلة مؤهلة حالياً وفق القيود المختارة، راجع التخصص أو اللغة أو ميزانية الرسوم أعلاه.",
+      rec_taibah_fast_path: "أفضل خيار مؤهل لك ({journal}) لا يفرض رسوم نشر أو مشمول بمسار جامعة طيبة، راجع تنسيقه وأرسله أولاً.",
       // Publisher-specific actions
       act_translate: "ترجم المخطوطة أو الملخص إلى: {accepted}.",
       act_dsr_grant: "قدّم على منحة تغطية رسوم النشر عبر عمادة البحث العلمي بجامعة طيبة ({apc} ريال) أو اختر مجلة بدون رسوم.",
-      act_word_count: "اضبط طول البحث من {words} كلمة ليصبح ضمن {min}–{max} كلمة.",
+      act_word_count: "اضبط طول البحث من {words} كلمة ليصبح ضمن {min}-{max} كلمة.",
       act_irb: "أرفق رقم موافقة IRB / اللجنة الأخلاقية قبل التقديم لتجنب الرفض الفوري.",
       act_structured_abstract: "أعد تنسيق الملخص ليكون مهيكلاً مع الكلمات المفتاحية.",
       act_data_statement: "أضف بيان إتاحة البيانات (Data Availability Statement) في نهاية المخطوطة.",
       act_taibah_affil: "ثبّت انتساب جامعة طيبة في بيانات المؤلفين قبل الرفع.",
     },
     en: {
-      doc_title: "Taibah Publish — Global Journals Accepted by Taibah University",
+      hero_title: "Your research deserves the right journal",
+      hero_cta: "Start analysis",
+      stat_pubs: "recognized publishers and venues",
+      stat_factors: "factors in every fit score",
+      stat_live: "live discovery via DOAJ and Crossref",
+      doc_title: "Taibah Publish | Global Journals Accepted by Taibah University",
       brand: "Taibah Publish",
       tagline: "Match Taibah researchers to global & regional publishers recognized by Taibah DSR",
       upload_title: "1. Upload Manuscript for Auto-Analysis",
@@ -258,7 +268,7 @@
       weeks_est: "Median decision: ~{w} weeks",
       apc_free: "APC: 0 SAR",
       apc_paid: "Est. APC: {apc} SAR",
-      words_range: "Word limit: {min}–{max}",
+      words_range: "Word limit: {min}-{max}",
       list_sep: ", ",
       score_label: "Fit {pct}",
       msg_uploading: "Parsing manuscript and auditing structure…",
@@ -267,7 +277,7 @@
       msg_done: "Ranked {n} publishers with {r} prioritized recommendations.",
       msg_err: "Request failed: {detail}",
       disclaimer: "Integrity note: Listed venues span global publishers recognized by Taibah University (Elsevier, Springer Nature, Nature, Wiley, Taylor & Francis, IEEE, ACS, SAGE, Emerald, BMJ, Frontiers, PLOS, MDPI) plus Taibah DSR journals. Always verify active WoS/Scopus indexing and current DSR lists.",
-      footnote: "Taibah Publish — advisory matcher for Taibah University researchers. Official publisher portals and Taibah DSR remain the authority.",
+      footnote: "Taibah Publish: advisory matcher for Taibah University researchers. Official publisher portals and Taibah DSR remain the authority.",
       sev_blocker: "Blocker",
       sev_high: "High impact",
       sev_quick_win: "Quick win",
@@ -291,9 +301,9 @@
       disc_journals_title: "Live Topic-Matched Journals (DOAJ / Crossref)",
       disc_taibah_title: "Taibah University Researchers Publishing in This Topic",
       disc_official_title: "Official Taibah DSR & SDL Connections",
-      disc_empty_j: "No additional live venues returned—use the 24 curated venues above.",
+      disc_empty_j: "No additional live venues returned; use the 34 curated venues above.",
       disc_empty_t: "No exact-topic Taibah papers matched; contact dsr@taibahu.edu.sa to connect with departmental research groups.",
-      no_filter_matches: "No venues match this filter—switch to All to inspect all 34 global & regional venues.",
+      no_filter_matches: "No venues match this filter; switch to All to inspect all 34 global & regional venues.",
       discipline_match: "Discipline: {discipline} fits journal scope",
       discipline_mismatch: "Discipline: accepts {accepted}, not {discipline}",
       type_match: "Methodology: {type} is accepted",
@@ -308,21 +318,21 @@
       speed_match: "Turnaround: ~{weeks} weeks meets your target",
       speed_slower: "Turnaround: ~{weeks} weeks slower than target (≤ {target})",
       readiness_ok: "Readiness: word count ({words}) & ethics gate met",
-      word_count_out: "Word count: {words} outside {min}–{max}",
+      word_count_out: "Word count: {words} outside {min}-{max}",
       needs_irb_approval: "Requires IRB / ethics approval",
       rec_taibah_affiliation: "Add standardized affiliation on page 1: “Taibah University, Al-Madinah Al-Munawwarah, Saudi Arabia” to qualify for DSR recognition and waivers.",
-      rec_structured_abstract: "Structure your abstract (Background, Methods, Results, Conclusion) and add 4–6 keywords; missing structure causes fast desk rejections.",
+      rec_structured_abstract: "Structure your abstract (Background, Methods, Results, Conclusion) and add 4-6 keywords; missing structure causes fast desk rejections.",
       rec_irb_statement: "Add an explicit IRB / Ethics Committee approval statement and consent declaration in Methods before submission.",
       rec_expand_manuscript: "Manuscript length ({words} words) is short; expand Discussion and comparative literature above 3,000 words.",
       rec_trim_manuscript: "Manuscript length ({words} words) is long; tighten Introduction/tables under 8,000 words to avoid scope-limit desk rejection.",
       rec_strengthen_refs: "Detected only {count} references; add recent (last 5 years) DOI-indexed citations to strengthen reviewer confidence.",
       rec_data_availability: "Add a Data Availability Statement and CRediT Author Contributions section; required upfront by Elsevier/Taylor & Francis/Springer.",
       rec_add_orcid: "Include ORCID iDs for all authors on the title page; major portals block peer-review routing without them.",
-      rec_no_eligible_matches: "No eligible publishers match current filters—adjust discipline, language, or APC budget above.",
-      rec_taibah_fast_path: "Your top eligible venue ({journal}) requires 0 APC via Taibah/waiver path—format and submit there first.",
+      rec_no_eligible_matches: "No eligible publishers match current filters; adjust discipline, language, or APC budget above.",
+      rec_taibah_fast_path: "Your top eligible venue ({journal}) requires 0 APC via Taibah/waiver path; format and submit there first.",
       act_translate: "Translate manuscript or abstract to: {accepted}.",
       act_dsr_grant: "Apply for Taibah DSR publication support ({apc} SAR) or pick a 0-APC venue.",
-      act_word_count: "Adjust length from {words} to {min}–{max} words.",
+      act_word_count: "Adjust length from {words} to {min}-{max} words.",
       act_irb: "Include IRB / ethics approval number before submission.",
       act_structured_abstract: "Reformat abstract into structured headings + keywords.",
       act_data_statement: "Append a Data Availability Statement at the end.",
@@ -493,7 +503,7 @@
         `السادة هيئة تحرير ${jName} المحترمين،\n\n` +
         `يسرني تقديم مخطوطة البحث المعنونة بـ:\n«${sub.title}»\n` +
         `للنظر في نشرها في مجلتكم الموقرة.\n\n` +
-        `الباحث الرئيسي: ${sub.researcher_name}${sub.department ? ` — ${sub.department}` : ""}، جامعة طيبة، المدينة المنورة، المملكة العربية السعودية.\n` +
+        `الباحث الرئيسي: ${sub.researcher_name}${sub.department ? `، ${sub.department}` : ""}، جامعة طيبة، المدينة المنورة، المملكة العربية السعودية.\n` +
         `نوع الدراسة: ${termIn("research_type", sub.research_type)} | التخصص: ${termIn("discipline", sub.discipline)} | عدد الكلمات: ${sub.word_count}.\n` +
         `نؤكد أصالة هذا العمل وعدم نشره أو تقديمه لأي وعاء نشر آخر، والتزامنا بكافة ضوابط النشر العلمي وأخلاقيات البحث.`
       );
@@ -716,7 +726,7 @@
     const tr = disc.taibah_researchers || [];
     const oc = disc.official_connections || metaCache?.official_connections || [];
 
-    $("disc-sub").textContent = t("disc_sub", { q: disc.query_used || "—" });
+    $("disc-sub").textContent = t("disc_sub", { q: disc.query_used || "-" });
     $("disc-count").textContent = t("disc_badge", { j: lj.length, t: tr.length });
 
     const ljUl = $("live-journals-list");
@@ -759,7 +769,7 @@
         li.className = "disc-item";
         const who = document.createElement("span");
         who.className = "disc-item-title";
-        who.textContent = `${(r.researchers || []).join(", ")} (${r.year || "—"})`;
+        who.textContent = `${(r.researchers || []).join(", ")} (${r.year || "-"})`;
         const paper = document.createElement("a");
         paper.className = "official-link";
         paper.href = r.url || "#";

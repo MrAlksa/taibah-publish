@@ -3,8 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>نشر طيبة — مطابقة الأبحاث بالناشرين الرسميين</title>
+  <title>نشر طيبة | مطابقة الأبحاث بالناشرين الرسميين</title>
   <link rel="icon" href="data:," />
+  <meta name="theme-color" content="#07110e" />
+  <meta name="color-scheme" content="dark" />
+  <link rel="preload" href="fonts/Alexandria-800-arabic.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" as="image" href="media/hero.jpg" imagesrcset="media/hero-sm.jpg 1100w, media/hero.jpg 2400w" imagesizes="100vw" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -19,9 +23,26 @@
     <button id="lang-toggle" class="lang-toggle" type="button">English</button>
   </header>
 
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-media" aria-hidden="true">
+      <div class="hero-pic">
+        <img src="media/hero.jpg" srcset="media/hero-sm.jpg 1100w, media/hero.jpg 2400w" sizes="100vw" width="2400" height="1018" alt="" fetchpriority="high" decoding="async" />
+      </div>
+    </div>
+    <div class="hero-inner">
+      <h1 id="hero-title" class="hero-title" data-i18n="hero_title"></h1>
+      <p class="hero-lede" data-i18n="tagline"></p>
+      <a class="hero-cta" href="#workspace" data-i18n="hero_cta"></a>
+      <div class="hero-stats">
+        <p class="stat"><strong>34</strong><span data-i18n="stat_pubs"></span></p>
+        <p class="stat"><strong>7</strong><span data-i18n="stat_factors"></span></p>
+        <p class="stat stat-text"><span data-i18n="stat_live"></span></p>
+      </div>
+    </div>
+  </section>
   <p id="disclaimer" class="disclaimer" role="note"></p>
 
-  <main class="layout">
+  <main id="workspace" class="layout">
     <!-- ============ Left Rail: Upload + Research Profile ============ -->
     <aside class="col-form">
       <section class="panel">
@@ -173,5 +194,6 @@
 
   <footer class="foot" data-i18n="footnote"></footer>
   <script src="app.js"></script>
+  <script src="motion.js" defer></script>
 </body>
 </html>
