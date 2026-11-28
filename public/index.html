@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>نشر طيبة — مطابقة الأبحاث بالناشرين الرسميين</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div class="brand-copy">
+        <span class="brand-name" data-i18n="brand"></span>
+        <span class="brand-tag" data-i18n="tagline"></span>
+      </div>
+    </div>
+    <button id="lang-toggle" class="lang-toggle" type="button">English</button>
+  </header>
+
+  <p id="disclaimer" class="disclaimer" role="note"></p>
+
+  <main class="layout">
+    <!-- ============ Left Rail: Upload + Research Profile ============ -->
+    <aside class="col-form">
+      <section class="panel">
+        <h2 data-i18n="upload_title"></h2>
+        <p class="panel-lede" data-i18n="upload_lede"></p>
+        <label id="dropzone" class="dropzone" for="manuscript-file">
+          <input id="manuscript-file" type="file" accept=".pdf,.docx,.txt,.md" hidden />
+          <span class="drop-title" data-i18n="drop_cta"></span>
+          <span class="drop-sub" data-i18n="drop_formats"></span>
+        </label>
+        <p id="upload-msg" class="form-msg" role="status"></p>
+        <div id="scan-badges" class="scan-badges" hidden></div>
+      </section>
+
+      <section class="panel">
+        <h2 data-i18n="profile"></h2>
+        <p class="panel-lede" data-i18n="profile_lede"></p>
+        <form id="submission-form" autocomplete="off">
+          <label><span data-i18n="f_researcher"></span>
+            <input name="researcher_name" required data-i18n-ph="ph_researcher" /></label>
+          <label><span data-i18n="f_department"></span>
+            <input name="department" data-i18n-ph="ph_department" /></label>
+          <label><span data-i18n="f_title"></span>
+            <input name="title" required data-i18n-ph="ph_title" /></label>
+
+          <div class="row2">
+            <label><span data-i18n="f_discipline"></span>
+              <select name="discipline" id="discipline-select"></select></label>
+            <label><span data-i18n="f_type"></span>
+              <select name="research_type" id="type-select"></select></label>
+          </div>
+
+          <div class="row2">
+            <label><span data-i18n="f_language"></span>
+              <select name="language" id="language-select"></select></label>
+            <label><span data-i18n="f_indexing"></span>
+              <select name="target_indexing" id="indexing-select"></select></label>
+          </div>
+
+          <div class="row2">
+            <label><span data-i18n="f_apc"></span>
+              <input name="max_apc_sar" type="number" min="0" step="1" value="0" required /></label>
+            <label><span data-i18n="f_urgency"></span>
+              <select name="urgency" id="urgency-select"></select></label>
+          </div>
+
+          <div class="row2">
+            <label><span data-i18n="f_words"></span>
+              <input name="word_count" type="number" min="1" step="1" value="4500" required /></label>
+            <label><span data-i18n="f_refs"></span>
+              <input name="reference_count" type="number" min="0" step="1" value="25" required /></label>
+          </div>
+
+          <div class="toggles">
+            <label class="checkline">
+              <input type="checkbox" name="has_taibah_affiliation" checked />
+              <span data-i18n="f_taibah"></span></label>
+            <label class="checkline">
+              <input type="checkbox" name="has_structured_abstract" checked />
+              <span data-i18n="f_abstract"></span></label>
+            <label class="checkline">
+              <input type="checkbox" name="has_irb" />
+              <span data-i18n="f_irb"></span></label>
+            <label class="checkline">
+              <input type="checkbox" name="has_data_statement" />
+              <span data-i18n="f_data"></span></label>
+            <label class="checkline">
+              <input type="checkbox" name="has_orcid" />
+              <span data-i18n="f_orcid"></span></label>
+          </div>
+
+          <input type="hidden" name="source_filename" value="" />
+          <input type="hidden" name="extracted_summary" value="" />
+          <input type="hidden" name="detected_keywords" value="" />
+
+          <button type="submit" class="btn-primary" data-i18n="find_matches"></button>
+          <p id="form-msg" class="form-msg" role="status"></p>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2 data-i18n="how_scored"></h2>
+        <ul id="weights" class="weights"></ul>
+      </section>
+    </aside>
+
+    <!-- ============ Right Column: Agent Recommendations + Ranked Publishers ============ -->
+    <section class="col-results">
+      <section id="results-empty" class="panel empty-state">
+        <p data-i18n="empty_results"></p>
+      </section>
+
+      <section id="results" hidden>
+        <section id="recs-panel" class="panel recs-panel">
+          <div class="recs-head">
+            <div>
+              <h2 data-i18n="recs_title"></h2>
+              <p class="panel-lede" data-i18n="recs_lede"></p>
+            </div>
+            <span id="recs-count" class="recs-pill"></span>
+          </div>
+          <ul id="recs-list" class="recs-list"></ul>
+        </section>
+
+        <div class="results-head">
+          <div>
+            <h2 id="results-title"></h2>
+            <p id="results-sub" class="results-sub"></p>
+          </div>
+          <div class="pub-filters" role="group" aria-label="Publisher filters">
+            <button type="button" class="filter-chip is-active" data-pubfilter="all" data-i18n="flt_all"></button>
+            <button type="button" class="filter-chip" data-pubfilter="eligible" data-i18n="flt_eligible"></button>
+            <button type="button" class="filter-chip" data-pubfilter="free" data-i18n="flt_free"></button>
+            <button type="button" class="filter-chip" data-pubfilter="fast" data-i18n="flt_fast"></button>
+            <button type="button" class="filter-chip" data-pubfilter="q1" data-i18n="flt_q1"></button>
+          </div>
+        </div>
+        <ul id="match-list" class="match-list"></ul>
+
+        <!-- Live Discovery & Taibah Connections -->
+        <section id="discovery-panel" class="panel discovery-panel">
+          <div class="recs-head">
+            <div>
+              <h2 data-i18n="disc_title"></h2>
+              <p id="disc-sub" class="panel-lede"></p>
+            </div>
+            <span id="disc-count" class="recs-pill"></span>
+          </div>
+
+          <div class="disc-columns">
+            <div class="disc-block">
+              <h3 data-i18n="disc_journals_title"></h3>
+              <ul id="live-journals-list" class="disc-list"></ul>
+            </div>
+            <div class="disc-block">
+              <h3 data-i18n="disc_taibah_title"></h3>
+              <ul id="taibah-researchers-list" class="disc-list"></ul>
+            </div>
+          </div>
+
+          <div class="disc-block">
+            <h3 data-i18n="disc_official_title"></h3>
+            <div id="official-conns-grid" class="conns-grid"></div>
+          </div>
+        </section>
+      </section>
+    </section>
+  </main>
+
+  <footer class="foot" data-i18n="footnote"></footer>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "name": "Taibah Publish (نشر طيبة)",
+  "purpose": "Taibah University research-to-publisher matcher and fast-track readiness agent. Researchers upload a manuscript (PDF, DOCX, TXT, MD) or fill in their profile; the app scores official Taibah University, Saudi, and global peer-reviewed publishers and generates prioritized revision recommendations to avoid desk rejection and publish faster.",
+  "api": {
+    "GET /health": "{'status':'ok'}",
+    "GET /api/meta": "weights, hard gates, vocabularies, catalog disclaimer",
+    "GET /api/publishers": "seeded publisher catalog",
+    "GET /api/publishers/{id}": "single publisher",
+    "POST /api/publishers/seed": "idempotent seed (force=true replaces)",
+    "POST /api/manuscripts/analyze": "multipart file upload (.pdf/.docx/.txt/.md) -> extracted metadata + structural audit",
+    "POST /api/submissions": "persist submission, rank all publishers, return prioritized revision recommendations",
+    "GET /api/submissions/{id}/matches": "retrieve saved submission matches + recommendations",
+    "DELETE /api/submissions/{id}": "delete submission (cascades matches)"
+  },
+  "weights": {
+    "discipline": 0.25,
+    "research_type": 0.15,
+    "language": 0.15,
+    "indexing": 0.15,
+    "apc_budget": 0.15,
+    "speed": 0.10,
+    "readiness": 0.05
+  },
+  "hard_gates": ["discipline_mismatch", "language_unsupported", "apc_over_budget", "needs_irb_approval"]
+}

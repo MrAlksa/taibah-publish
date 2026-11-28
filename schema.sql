@@ -1,0 +1,62 @@
+CREATE TABLE IF NOT EXISTS publishers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    name_ar TEXT NOT NULL,
+    publisher_org TEXT NOT NULL,
+    disciplines TEXT NOT NULL,
+    accepted_types TEXT NOT NULL,
+    accepted_languages TEXT NOT NULL,
+    indexing_tier TEXT NOT NULL,
+    apc_sar INTEGER NOT NULL DEFAULT 0,
+    taibah_waiver INTEGER NOT NULL DEFAULT 0,
+    taibah_papers_count INTEGER NOT NULL DEFAULT 0,
+    median_weeks INTEGER NOT NULL DEFAULT 8,
+    min_words INTEGER,
+    max_words INTEGER,
+    requires_irb INTEGER NOT NULL DEFAULT 0,
+    requires_structured_abstract INTEGER NOT NULL DEFAULT 1,
+    requires_data_statement INTEGER NOT NULL DEFAULT 0,
+    acceptance_notes TEXT NOT NULL DEFAULT '',
+    acceptance_notes_ar TEXT NOT NULL DEFAULT '',
+    editorial_contact TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL,
+    verified INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS submissions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    researcher_name TEXT NOT NULL,
+    department TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL,
+    discipline TEXT NOT NULL CHECK(discipline IN ('medical','science','cs_eng','education','humanities','law','business')),
+    research_type TEXT NOT NULL CHECK(research_type IN ('empirical','clinical','review','engineering','theoretical')),
+    language TEXT NOT NULL CHECK(language IN ('ar','en','bilingual')),
+    target_indexing TEXT NOT NULL CHECK(target_indexing IN ('wos_q1','scopus_q1','scopus_q2','arcif','peer_reviewed')),
+    max_apc_sar INTEGER NOT NULL DEFAULT 0 CHECK(max_apc_sar >= 0),
+    urgency TEXT NOT NULL CHECK(urgency IN ('fast','standard','flexible')),
+    word_count INTEGER NOT NULL DEFAULT 4500 CHECK(word_count >= 1),
+    has_irb INTEGER NOT NULL DEFAULT 0,
+    has_taibah_affiliation INTEGER NOT NULL DEFAULT 1,
+    has_structured_abstract INTEGER NOT NULL DEFAULT 1,
+    has_data_statement INTEGER NOT NULL DEFAULT 0,
+    has_orcid INTEGER NOT NULL DEFAULT 0,
+    reference_count INTEGER NOT NULL DEFAULT 25,
+    source_filename TEXT DEFAULT '',
+    extracted_summary TEXT DEFAULT '',
+    detected_keywords TEXT DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS matches (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    submission_id INTEGER NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+    publisher_id INTEGER NOT NULL REFERENCES publishers(id) ON DELETE CASCADE,
+    score REAL NOT NULL,
+    eligible INTEGER NOT NULL,
+    blocking_gaps TEXT NOT NULL,
+    reasons TEXT NOT NULL,
+    gaps TEXT NOT NULL,
+    publisher_actions TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
