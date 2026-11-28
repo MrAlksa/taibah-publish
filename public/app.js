@@ -169,7 +169,9 @@
       flt_q1: "Q1 / WoS",
       taibah_count_badge: "{c} بحثاً من طيبة",
       disc_title: "اكتشاف عميق: مجلات إضافية وروابط باحثي جامعة طيبة",
-      disc_sub: "استعلام حي من DOAJ وCrossref لبحثك ({q})",
+      disc_sub: "استعلام حي من OpenAlex وDOAJ وCrossref لبحثك ({q})",
+      disc_hits: "{n} بحثاً في موضوعك (5 سنوات)",
+      disc_taibah_here: "نشر فيها باحثو طيبة",
       disc_badge: "{j} مجلة · {t} صلة بطيبة",
       disc_journals_title: "مجلات علمية حية مطابقة لموضوعك (DOAJ / Crossref)",
       disc_taibah_title: "أبحاث وباحثون من جامعة طيبة في نفس المجال",
@@ -296,7 +298,9 @@
       flt_q1: "Q1 / WoS",
       taibah_count_badge: "{c} Taibah papers",
       disc_title: "Deep Discovery: Live Scientific Journals & Taibah Connections",
-      disc_sub: "Live DOAJ & Crossref scan for: {q}",
+      disc_sub: "Live OpenAlex, DOAJ & Crossref scan for: {q}",
+      disc_hits: "{n} topic papers (5y)",
+      disc_taibah_here: "Taibah authors publish here",
       disc_badge: "{j} journals · {t} Taibah links",
       disc_journals_title: "Live Topic-Matched Journals (DOAJ / Crossref)",
       disc_taibah_title: "Taibah University Researchers Publishing in This Topic",
@@ -750,6 +754,8 @@
         meta.className = "disc-item-meta";
         const parts = [j.source, j.publisher, j.apc_display];
         if (j.weeks) parts.push(`~${j.weeks}w`);
+        if (j.topic_hits) parts.push(t("disc_hits", { n: j.topic_hits }));
+        if (j.taibah_published) parts.push(t("disc_taibah_here"));
         meta.textContent = parts.filter(Boolean).join(" · ");
         li.append(a, meta);
         ljUl.appendChild(li);

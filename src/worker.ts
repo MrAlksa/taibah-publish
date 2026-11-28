@@ -5,6 +5,7 @@ import catalog from "../data/catalog.json";
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
+  OPENALEX_API_KEY?: string;
 }
 
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
@@ -455,13 +456,17 @@ function recommendGlobalChanges(sub: AnyDict, rankedMatches: AnyDict[]): AnyDict
   return recs;
 }
 
+const TAIBAH_OPENALEX_ID = "I23075662"; // https://openalex.org/I23075662 (ROR 01xv1nn60)
+
 async function fetchJsonTimeout(url: string, ms = 5500): Promise<AnyDict> {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), ms);
   try {
     const res = await fetch(url, {
       signal: ac.signal,
-      headers: { "User-Agent": "TaibahPublish/1.1 (mailto:dsr@taibahu.edu.sa)" },
+      headers: { "User-Agent": "TaibahPublish/1.2 (mailto:dsr@taibahu.edu.sa)" },
+      // Edge-cache identical lookups for 12h so repeat topics do not spend upstream quota.
+      cf: { cacheTtl: 43200, cacheEverything: true },
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return (await res.json()) as AnyDict;
@@ -470,31 +475,91 @@ async function fetchJsonTimeout(url: string, ms = 5500): Promise<AnyDict> {
   }
 }
 
-async function discoverLiveVenuesAndConnections(title: string, discipline: string, keywordsCsv = ""): Promise<AnyDict> {
+const tailId = (id: unknown): string => String(id || "").split("/").pop() || "";
+const venueKey = (name: string): string => name.toLowerCase().replace(/[^a-z0-9ء-ي]+/g, "");
+
+async function discoverLiveVenuesAndConnections(
+  title: string,
+  discipline: string,
+  keywordsCsv = "",
+  openAlexKey = ""
+): Promise<AnyDict> {
   const kws = keywordsCsv
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-  const terms = kws.length ? kws.slice(0, 4) : extractTopicKeywords(title, "", 4);
-  const topicQuery = terms.length ? terms.join(" ") : disciplineQueryHint(discipline);
+  // Upstream indexes are English-first: Arabic-only terms return nothing, so fall back to the discipline hint.
+  const ascii = (list: string[]) => list.filter((t) => /^[\x20-\x7e]+$/.test(t));
+  const kwTerms = ascii(kws).slice(0, 4);
+  const terms = kwTerms.length ? kwTerms : ascii(extractTopicKeywords(title, "", 4));
+  const discHintText = disciplineQueryHint(discipline);
+  const topicQuery = terms.length ? terms.join(" ") : discHintText;
   const encodedTopic = encodeURIComponent(topicQuery);
-  const discHint = encodeURIComponent(disciplineQueryHint(discipline));
+  const discHint = encodeURIComponent(discHintText);
+  // DOAJ treats spaces as AND across journal metadata, which matched 0 journals on every test topic; OR restores recall.
+  const doajOr = (q: string) => encodeURIComponent(q.split(/\s+/).filter(Boolean).join(" OR "));
+  const oaKey = openAlexKey ? `&api_key=${encodeURIComponent(openAlexKey)}` : "";
+  const since = `${new Date().getUTCFullYear() - 5}-01-01`;
 
-  const liveJournals: AnyDict[] = [];
+  const openAlexJournals: AnyDict[] = [];
+  const doajJournals: AnyDict[] = [];
+  const crossrefJournals: AnyDict[] = [];
   const taibahResearchers: AnyDict[] = [];
+  const taibahVenueIds = new Set<string>();
   const liveErrors: string[] = [];
 
+  // OpenAlex: rank journals by how many recent articles on this topic they published.
+  const pOpenAlex = (async () => {
+    const grp = await fetchJsonTimeout(
+      `https://api.openalex.org/works?search=${encodedTopic}&filter=from_publication_date:${since},type:article&group_by=primary_location.source.id${oaKey}`,
+      6500
+    );
+    const hits = new Map<string, number>();
+    for (const g of grp?.group_by || []) {
+      const id = tailId(g.key);
+      if (!id || id === "unknown") continue;
+      hits.set(id, Number(g.count) || 0);
+      if (hits.size >= 20) break;
+    }
+    if (!hits.size) return;
+    const src = await fetchJsonTimeout(
+      `https://api.openalex.org/sources?filter=openalex:${[...hits.keys()].join("|")},type:journal&per_page=25&select=id,display_name,host_organization_name,country_code,is_oa,is_in_doaj,apc_usd,summary_stats,homepage_url,issn_l${oaKey}`,
+      6000
+    );
+    for (const s of src?.results || []) {
+      const id = tailId(s.id);
+      const apc = s.apc_usd;
+      openAlexJournals.push({
+        source: "OpenAlex",
+        openalex_id: id,
+        journal: s.display_name || "",
+        publisher: s.host_organization_name || "",
+        country: s.country_code || "",
+        has_apc: apc == null ? null : apc > 0,
+        apc_display: apc > 0 ? `${apc} USD` : s.is_oa && apc === 0 ? "0 (Free OA)" : s.is_oa ? "Check portal" : "Subscription",
+        weeks: null,
+        languages: [],
+        is_oa: Boolean(s.is_oa),
+        in_doaj: Boolean(s.is_in_doaj),
+        h_index: s.summary_stats?.h_index ?? null,
+        topic_hits: hits.get(id) || 0,
+        url: s.homepage_url || (s.issn_l ? `https://portal.issn.org/resource/ISSN/${s.issn_l}` : `https://openalex.org/${id}`),
+      });
+    }
+    openAlexJournals.sort((a, b) => b.topic_hits - a.topic_hits);
+  })().catch((e) => liveErrors.push(`OpenAlex: ${e?.message || "err"}`));
+
   const pDoaj = (async () => {
-    let data = await fetchJsonTimeout(`https://doaj.org/api/search/journals/${encodedTopic}?pageSize=8`);
+    let data = await fetchJsonTimeout(`https://doaj.org/api/search/journals/${doajOr(topicQuery)}?pageSize=8`);
     if (!data?.results?.length) {
-      data = await fetchJsonTimeout(`https://doaj.org/api/search/journals/${discHint}?pageSize=8`);
+      data = await fetchJsonTimeout(`https://doaj.org/api/search/journals/${doajOr(discHintText)}?pageSize=8`);
     }
     for (const item of data?.results || []) {
       const b = item.bibjson || {};
       const apc = b.apc || {};
       const apcMax = apc.max?.[0] || {};
       const links = b.ref || {};
-      liveJournals.push({
+      doajJournals.push({
         source: "DOAJ",
         journal: b.title || "",
         publisher: b.publisher?.name || "Independent / University Press",
@@ -503,6 +568,7 @@ async function discoverLiveVenuesAndConnections(title: string, discipline: strin
         apc_display: apc.has_apc ? `${apcMax.price || ""} ${apcMax.currency || ""}`.trim() : "0 (Free OA)",
         weeks: b.publication_time_weeks ?? null,
         languages: b.language || [],
+        in_doaj: true,
         url: links.journal || links.aims_scope || "https://doaj.org/",
       });
     }
@@ -518,7 +584,7 @@ async function discoverLiveVenuesAndConnections(title: string, discipline: strin
       if (!j || seen.has(j.toLowerCase())) continue;
       seen.add(j.toLowerCase());
       const doi = item.DOI || "";
-      liveJournals.push({
+      crossrefJournals.push({
         source: "Crossref",
         journal: j,
         publisher: item.publisher || "",
@@ -533,59 +599,89 @@ async function discoverLiveVenuesAndConnections(title: string, discipline: strin
     }
   })().catch((e) => liveErrors.push(`Crossref: ${e?.message || "err"}`));
 
-  const pTaibah = (async () => {
-    let data = await fetchJsonTimeout(
-      `https://api.crossref.org/works?query.affiliation=Taibah+University&query.bibliographic=${encodedTopic}&rows=15&select=DOI,title,container-title,publisher,author,published`,
+  // Taibah colleagues: OpenAlex institution-ID filter (Crossref affiliation strings confirmed ~1 in 15).
+  const taibahFromOpenAlex = async (q: string) => {
+    const data = await fetchJsonTimeout(
+      `https://api.openalex.org/works?search=${q}&filter=authorships.institutions.id:${TAIBAH_OPENALEX_ID}&per_page=10&select=doi,title,publication_year,primary_location,authorships${oaKey}`,
+      6500
+    );
+    for (const w of data?.results || []) {
+      const names = (w.authorships || [])
+        .filter((a: AnyDict) => (a.institutions || []).some((i: AnyDict) => tailId(i.id) === TAIBAH_OPENALEX_ID))
+        .map((a: AnyDict) => a.author?.display_name || a.raw_author_name || "")
+        .filter(Boolean);
+      if (!names.length) continue;
+      const srcObj = w.primary_location?.source || {};
+      if (srcObj.id) taibahVenueIds.add(tailId(srcObj.id));
+      const doi = String(w.doi || "").replace(/^https?:\/\/doi\.org\//i, "");
+      taibahResearchers.push({
+        researchers: names.slice(0, 4),
+        title: String(w.title || "").slice(0, 160),
+        journal: srcObj.display_name || "",
+        publisher: srcObj.host_organization_name || "",
+        year: w.publication_year || "",
+        doi,
+        url: doi ? `https://doi.org/${doi}` : "",
+      });
+      if (taibahResearchers.length >= 8) break;
+    }
+  };
+
+  const taibahFromCrossref = async (q: string) => {
+    const data = await fetchJsonTimeout(
+      `https://api.crossref.org/works?query.affiliation=Taibah+University&query.bibliographic=${q}&rows=15&select=DOI,title,container-title,publisher,author,published`,
       6000
     );
-    let items = data?.message?.items || [];
-    if (!items.length) {
-      data = await fetchJsonTimeout(
-        `https://api.crossref.org/works?query.affiliation=Taibah+University&query.bibliographic=${discHint}&rows=15&select=DOI,title,container-title,publisher,author,published`,
-        6000
-      );
-      items = data?.message?.items || [];
-    }
-    for (const item of items) {
+    for (const item of data?.message?.items || []) {
       const taibahAuthors: string[] = [];
       for (const a of item.author || []) {
         const full = `${a.given || ""} ${a.family || ""}`.trim();
         if (!full) continue;
         const affs = (a.affiliation || []).map((af: AnyDict) => af.name || "").join(" ").toLowerCase();
-        if (affs.includes("taibah") || affs.includes("madinah")) {
-          taibahAuthors.push(full);
-        }
+        if (affs.includes("taibah") || affs.includes("madinah")) taibahAuthors.push(full);
       }
       if (!taibahAuthors.length) continue;
-      const year = item.published?.["date-parts"]?.[0]?.[0] || "";
       taibahResearchers.push({
         researchers: taibahAuthors.slice(0, 4),
         title: (item.title?.[0] || "").slice(0, 160),
         journal: item["container-title"]?.[0] || "",
         publisher: item.publisher || "",
-        year,
+        year: item.published?.["date-parts"]?.[0]?.[0] || "",
         doi: item.DOI || "",
         url: item.DOI ? `https://doi.org/${item.DOI}` : "",
       });
       if (taibahResearchers.length >= 6) break;
     }
+  };
+
+  const pTaibah = (async () => {
+    try {
+      await taibahFromOpenAlex(encodedTopic);
+      if (!taibahResearchers.length) await taibahFromOpenAlex(discHint);
+    } catch (e: any) {
+      liveErrors.push(`Taibah-OpenAlex: ${e?.message || "err"}`);
+    }
+    if (taibahResearchers.length) return;
+    await taibahFromCrossref(encodedTopic);
+    if (!taibahResearchers.length) await taibahFromCrossref(discHint);
   })().catch((e) => liveErrors.push(`Taibah-Crossref: ${e?.message || "err"}`));
 
-  await Promise.all([pDoaj, pCr, pTaibah]);
+  await Promise.all([pOpenAlex, pDoaj, pCr, pTaibah]);
 
+  // Topic-ranked OpenAlex venues first (capped so DOAJ's APC/review-time data keeps slots), then DOAJ, then Crossref.
   const deduped: AnyDict[] = [];
   const seenJ = new Set<string>();
-  for (const j of liveJournals) {
-    const key = (j.journal || "").trim().toLowerCase();
-    if (key && !seenJ.has(key)) {
-      seenJ.add(key);
-      deduped.push(j);
-    }
+  for (const j of [...openAlexJournals.slice(0, 12), ...doajJournals, ...crossrefJournals]) {
+    const key = venueKey(j.journal || "");
+    if (!key || seenJ.has(key)) continue;
+    seenJ.add(key);
+    if (j.openalex_id && taibahVenueIds.has(j.openalex_id)) j.taibah_published = true;
+    deduped.push(j);
   }
 
   return {
     query_used: topicQuery,
-    live_journals: deduped.slice(0, 12),
+    live_journals: deduped.slice(0, 18),
     taibah_researchers: taibahResearchers,
     official_connections: catalog.connections,
     live_errors: liveErrors,
@@ -735,7 +831,7 @@ export default {
       const discipline = String(body.discipline || "cs_eng");
       if (!title) return errRes("title cannot be blank", 400);
       if (!DISCIPLINES.includes(discipline as any)) return errRes("Invalid discipline", 400);
-      const disc = await discoverLiveVenuesAndConnections(title, discipline, String(body.detected_keywords || ""));
+      const disc = await discoverLiveVenuesAndConnections(title, discipline, String(body.detected_keywords || ""), env.OPENALEX_API_KEY);
       return jsonRes(disc);
     }
 
@@ -807,7 +903,7 @@ export default {
       const recommendations = recommendGlobalChanges(sub!, matches);
       const discovery =
         b.include_live_discovery !== false
-          ? await discoverLiveVenuesAndConnections(title, discipline, String(b.detected_keywords || ""))
+          ? await discoverLiveVenuesAndConnections(title, discipline, String(b.detected_keywords || ""), env.OPENALEX_API_KEY)
           : { query_used: "", live_journals: [], taibah_researchers: [], official_connections: catalog.connections, live_errors: [] };
 
       return jsonRes({ submission: sub, matches, recommendations, discovery }, 201);
