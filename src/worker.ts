@@ -766,7 +766,7 @@ export default {
         catalog_count: catalog.publishers.length,
         catalog_verified: false,
         catalog_disclaimer:
-          "Publisher terms span global peer-reviewed publishers accepted by Taibah University (WoS, Scopus, Arcif) plus live DOAJ/Crossref discovery. Always confirm Author Guidelines and DSR lists.",
+          "Publisher terms span global peer-reviewed publishers accepted by Taibah University (WoS, Scopus, Arcif) plus live OpenAlex/DOAJ/Crossref discovery. Always confirm Author Guidelines and DSR lists.",
         weights: WEIGHTS,
         score_capped_at: SCORE_CAP,
         highlight_at: HIGHLIGHT_AT,

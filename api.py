@@ -1103,7 +1103,7 @@ def extract_text_from_upload(filename: str, content: bytes) -> str:
 
 
 def extract_topic_keywords(title: str, text: str = "", limit: int = 5) -> list[str]:
-    """Pull clean topic keywords for live DOAJ & Crossref discovery."""
+    """Pull clean topic keywords for live OpenAlex, DOAJ & Crossref discovery."""
     source = f"{title} {text[:1200]}".lower()
     tokens = re.findall(r"[a-z]{4,}|[\u0621-\u064A]{3,}", source)
     counts: dict[str, int] = {}
@@ -1188,10 +1188,13 @@ def analyze_manuscript_text(text: str, filename: str = "") -> dict[str, Any]:
     }
 
 
-def _http_json(url: str, timeout: float = 5.0) -> dict[str, Any]:
+TAIBAH_OPENALEX_ID = "I23075662"  # https://openalex.org/I23075662 (ROR 01xv1nn60)
+
+
+def _http_json(url: str, timeout: float = 5.5) -> dict[str, Any]:
     req = urllib.request.Request(
         url,
-        headers={"User-Agent": "TaibahPublish/1.1 (mailto:dsr@taibahu.edu.sa)"},
+        headers={"User-Agent": "TaibahPublish/1.2 (mailto:dsr@taibahu.edu.sa)"},
     )
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read())
@@ -1209,28 +1212,108 @@ def _discipline_query_hint(discipline: str) -> str:
     }.get(discipline, "science")
 
 
+def _tail_id(value: Any) -> str:
+    return str(value or "").rstrip("/").split("/")[-1]
+
+
+def _venue_key(name: str) -> str:
+    return re.sub(r"[^a-z0-9ء-ي]+", "", (name or "").lower())
+
+
 def discover_live_venues_and_connections(
     title: str,
     discipline: str,
     keywords_csv: str = "",
+    openalex_key: str | None = None,
 ) -> dict[str, Any]:
-    """Query DOAJ & Crossref concurrently for extra live journals and Taibah University connections."""
-    kws = [k.strip() for k in keywords_csv.split(",") if k.strip()]
-    if not kws:
-        kws = extract_topic_keywords(title, "", limit=4)
-    topic_query = " ".join(kws[:4]) if kws else _discipline_query_hint(discipline)
-    encoded_topic = urllib.parse.quote(topic_query)
-    disc_hint = urllib.parse.quote(_discipline_query_hint(discipline))
+    """Query OpenAlex, DOAJ & Crossref concurrently for live journals and Taibah University connections.
 
-    live_journals: list[dict[str, Any]] = []
-    taibah_connections: list[dict[str, Any]] = []
+    Mirrors discoverLiveVenuesAndConnections in src/worker.ts.
+    """
+    if openalex_key is None:
+        openalex_key = os.environ.get("OPENALEX_API_KEY", "")
+
+    def ascii_only(terms: list[str]) -> list[str]:
+        # Upstream indexes are English-first: Arabic-only terms return nothing, so fall back to the discipline hint.
+        return [t for t in terms if re.fullmatch(r"[\x20-\x7e]+", t)]
+
+    kws = [k.strip() for k in keywords_csv.split(",") if k.strip()]
+    terms = ascii_only(kws)[:4] or ascii_only(extract_topic_keywords(title, "", limit=4))
+    disc_hint_text = _discipline_query_hint(discipline)
+    topic_query = " ".join(terms) if terms else disc_hint_text
+    encoded_topic = urllib.parse.quote(topic_query)
+    disc_hint = urllib.parse.quote(disc_hint_text)
+    oa_key = f"&api_key={urllib.parse.quote(openalex_key)}" if openalex_key else ""
+    since = f"{datetime.now(timezone.utc).year - 5}-01-01"
+
+    def doaj_or(q: str) -> str:
+        # DOAJ treats spaces as AND across journal metadata, which matched 0 journals on every test topic; OR restores recall.
+        return urllib.parse.quote(" OR ".join(q.split()))
+
+    taibah_venue_ids: set[str] = set()
     errors: list[str] = []
+
+    def fetch_openalex() -> list[dict[str, Any]]:
+        # Rank journals by how many recent articles on this topic they published.
+        grp = _http_json(
+            f"https://api.openalex.org/works?search={encoded_topic}&filter=from_publication_date:{since},type:article"
+            f"&group_by=primary_location.source.id{oa_key}",
+            timeout=6.5,
+        )
+        hits: dict[str, int] = {}
+        for g in grp.get("group_by") or []:
+            sid = _tail_id(g.get("key"))
+            if not sid or sid == "unknown":
+                continue
+            hits[sid] = int(g.get("count") or 0)
+            if len(hits) >= 20:
+                break
+        if not hits:
+            return []
+        src = _http_json(
+            f"https://api.openalex.org/sources?filter=openalex:{'|'.join(hits)},type:journal&per_page=25"
+            f"&select=id,display_name,host_organization_name,country_code,is_oa,is_in_doaj,apc_usd,summary_stats,homepage_url,issn_l{oa_key}",
+            timeout=6.0,
+        )
+        out: list[dict[str, Any]] = []
+        for s in src.get("results") or []:
+            sid = _tail_id(s.get("id"))
+            apc = s.get("apc_usd")
+            is_oa = bool(s.get("is_oa"))
+            if apc is not None and apc > 0:
+                apc_display = f"{apc} USD"
+            elif is_oa and apc == 0:
+                apc_display = "0 (Free OA)"
+            elif is_oa:
+                apc_display = "Check portal"
+            else:
+                apc_display = "Subscription"
+            issn_l = s.get("issn_l")
+            out.append({
+                "source": "OpenAlex",
+                "openalex_id": sid,
+                "journal": s.get("display_name") or "",
+                "publisher": s.get("host_organization_name") or "",
+                "country": s.get("country_code") or "",
+                "has_apc": None if apc is None else apc > 0,
+                "apc_display": apc_display,
+                "weeks": None,
+                "languages": [],
+                "is_oa": is_oa,
+                "in_doaj": bool(s.get("is_in_doaj")),
+                "h_index": (s.get("summary_stats") or {}).get("h_index"),
+                "topic_hits": hits.get(sid, 0),
+                "url": s.get("homepage_url")
+                or (f"https://portal.issn.org/resource/ISSN/{issn_l}" if issn_l else f"https://openalex.org/{sid}"),
+            })
+        out.sort(key=lambda j: j["topic_hits"], reverse=True)
+        return out
 
     def fetch_doaj() -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
-        data = _http_json(f"https://doaj.org/api/search/journals/{encoded_topic}?pageSize=8", timeout=5.5)
+        data = _http_json(f"https://doaj.org/api/search/journals/{doaj_or(topic_query)}?pageSize=8")
         if not data.get("results"):
-            data = _http_json(f"https://doaj.org/api/search/journals/{disc_hint}?pageSize=8", timeout=5.5)
+            data = _http_json(f"https://doaj.org/api/search/journals/{doaj_or(disc_hint_text)}?pageSize=8")
         for item in data.get("results", []):
             b = item.get("bibjson", {})
             apc = b.get("apc", {}) or {}
@@ -1245,6 +1328,7 @@ def discover_live_venues_and_connections(
                 "apc_display": f"{apc_max.get('price', '')} {apc_max.get('currency', '')}".strip() if apc.get("has_apc") else "0 (Free OA)",
                 "weeks": b.get("publication_time_weeks"),
                 "languages": b.get("language") or [],
+                "in_doaj": True,
                 "url": links.get("journal") or links.get("aims_scope") or "https://doaj.org/",
             })
         return out
@@ -1253,7 +1337,6 @@ def discover_live_venues_and_connections(
         out: list[dict[str, Any]] = []
         data = _http_json(
             f"https://api.crossref.org/works?query={encoded_topic}&rows=12&filter=type:journal-article&select=DOI,container-title,publisher,ISSN",
-            timeout=5.5,
         )
         seen: set[str] = set()
         for item in (data.get("message") or {}).get("items", []):
@@ -1273,44 +1356,68 @@ def discover_live_venues_and_connections(
                 "languages": [],
                 "url": f"https://doi.org/{doi}" if doi else "https://search.crossref.org/",
             })
-        return out[:6]
+            if len(out) >= 6:
+                break
+        return out
 
-    def fetch_taibah_researchers() -> list[dict[str, Any]]:
-        out: list[dict[str, Any]] = []
-        # Crossref relevance query anchored to Taibah University affiliation + bibliographic topic
+    def taibah_from_openalex(q: str) -> list[dict[str, Any]]:
         data = _http_json(
-            f"https://api.crossref.org/works?query.affiliation=Taibah+University&query.bibliographic={encoded_topic}&rows=15&select=DOI,title,container-title,publisher,author,published",
+            f"https://api.openalex.org/works?search={q}&filter=authorships.institutions.id:{TAIBAH_OPENALEX_ID}"
+            f"&per_page=10&select=doi,title,publication_year,primary_location,authorships{oa_key}",
+            timeout=6.5,
+        )
+        out: list[dict[str, Any]] = []
+        for w in data.get("results") or []:
+            names = [
+                (a.get("author") or {}).get("display_name") or a.get("raw_author_name") or ""
+                for a in w.get("authorships") or []
+                if any(_tail_id(i.get("id")) == TAIBAH_OPENALEX_ID for i in a.get("institutions") or [])
+            ]
+            names = [n for n in names if n]
+            if not names:
+                continue
+            src_obj = (w.get("primary_location") or {}).get("source") or {}
+            if src_obj.get("id"):
+                taibah_venue_ids.add(_tail_id(src_obj["id"]))
+            doi = re.sub(r"^https?://doi\.org/", "", str(w.get("doi") or ""), flags=re.I)
+            out.append({
+                "researchers": names[:4],
+                "title": str(w.get("title") or "")[:160],
+                "journal": src_obj.get("display_name") or "",
+                "publisher": src_obj.get("host_organization_name") or "",
+                "year": w.get("publication_year") or "",
+                "doi": doi,
+                "url": f"https://doi.org/{doi}" if doi else "",
+            })
+            if len(out) >= 8:
+                break
+        return out
+
+    def taibah_from_crossref(q: str) -> list[dict[str, Any]]:
+        data = _http_json(
+            f"https://api.crossref.org/works?query.affiliation=Taibah+University&query.bibliographic={q}"
+            "&rows=15&select=DOI,title,container-title,publisher,author,published",
             timeout=6.0,
         )
-        items = (data.get("message") or {}).get("items", [])
-        if not items:
-            data = _http_json(
-                f"https://api.crossref.org/works?query.affiliation=Taibah+University&query.bibliographic={disc_hint}&rows=15&select=DOI,title,container-title,publisher,author,published",
-                timeout=6.0,
-            )
-            items = (data.get("message") or {}).get("items", [])
-        for item in items:
-            authors_raw = item.get("author") or []
+        out: list[dict[str, Any]] = []
+        for item in (data.get("message") or {}).get("items", []):
             taibah_authors = []
-            all_authors = []
-            for a in authors_raw:
+            for a in item.get("author") or []:
                 full = f"{a.get('given', '')} {a.get('family', '')}".strip()
                 if not full:
                     continue
-                all_authors.append(full)
                 affs = " ".join((af.get("name") or "") for af in (a.get("affiliation") or [])).lower()
                 if "taibah" in affs or "madinah" in affs:
                     taibah_authors.append(full)
             if not taibah_authors:
                 continue
             pub_parts = ((item.get("published") or {}).get("date-parts") or [[None]])[0]
-            year = pub_parts[0] if pub_parts else ""
             out.append({
                 "researchers": taibah_authors[:4],
                 "title": ((item.get("title") or [""])[0])[:160],
                 "journal": (item.get("container-title") or [""])[0],
                 "publisher": item.get("publisher") or "",
-                "year": year,
+                "year": (pub_parts[0] if pub_parts else "") or "",
                 "doi": item.get("DOI") or "",
                 "url": f"https://doi.org/{item.get('DOI')}" if item.get("DOI") else "",
             })
@@ -1318,36 +1425,60 @@ def discover_live_venues_and_connections(
                 break
         return out
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
-        f_doaj = ex.submit(fetch_doaj)
-        f_cr = ex.submit(fetch_crossref_journals)
-        f_tb = ex.submit(fetch_taibah_researchers)
-        for label, fut, target in [
-            ("DOAJ", f_doaj, live_journals),
-            ("Crossref", f_cr, live_journals),
-            ("Taibah-Crossref", f_tb, taibah_connections),
-        ]:
-            try:
-                target.extend(fut.result(timeout=6.5))
-            except Exception as exc:
-                errors.append(f"{label}: {type(exc).__name__}")
+    def fetch_taibah_researchers() -> list[dict[str, Any]]:
+        # OpenAlex institution-ID filter first (Crossref affiliation strings confirmed ~1 in 15).
+        try:
+            found = taibah_from_openalex(encoded_topic) or taibah_from_openalex(disc_hint)
+        except Exception as exc:
+            errors.append(f"Taibah-OpenAlex: {_err_label(exc)}")
+            found = []
+        if found:
+            return found
+        try:
+            return taibah_from_crossref(encoded_topic) or taibah_from_crossref(disc_hint)
+        except Exception as exc:
+            errors.append(f"Taibah-Crossref: {_err_label(exc)}")
+            return []
 
-    # Deduplicate live journals by lowercase title
+    results: dict[str, list[dict[str, Any]]] = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+        futures = {
+            "OpenAlex": ex.submit(fetch_openalex),
+            "DOAJ": ex.submit(fetch_doaj),
+            "Crossref": ex.submit(fetch_crossref_journals),
+            "Taibah": ex.submit(fetch_taibah_researchers),
+        }
+        for label, fut in futures.items():
+            try:
+                results[label] = fut.result(timeout=14)
+            except Exception as exc:
+                errors.append(f"{label}: {_err_label(exc)}")
+                results[label] = []
+
+    # Topic-ranked OpenAlex venues first (capped so DOAJ's APC/review-time data keeps slots), then DOAJ, then Crossref.
     deduped: list[dict[str, Any]] = []
     seen_j: set[str] = set()
-    for j in live_journals:
-        key = j["journal"].strip().lower()
-        if key and key not in seen_j:
-            seen_j.add(key)
-            deduped.append(j)
+    for j in results["OpenAlex"][:12] + results["DOAJ"] + results["Crossref"]:
+        key = _venue_key(j.get("journal", ""))
+        if not key or key in seen_j:
+            continue
+        seen_j.add(key)
+        if j.get("openalex_id") and j["openalex_id"] in taibah_venue_ids:
+            j["taibah_published"] = True
+        deduped.append(j)
 
     return {
         "query_used": topic_query,
-        "live_journals": deduped[:12],
-        "taibah_researchers": taibah_connections,
+        "live_journals": deduped[:18],
+        "taibah_researchers": results["Taibah"],
         "official_connections": TAIBAH_CONNECTIONS,
         "live_errors": errors,
     }
+
+
+def _err_label(exc: Exception) -> str:
+    code = getattr(exc, "code", None)
+    return f"HTTP {code}" if isinstance(code, int) else type(exc).__name__
 
 
 def score_publisher(sub: dict[str, Any], pub: dict[str, Any]) -> tuple[float, bool, list[str], list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
@@ -1635,7 +1766,7 @@ def meta() -> dict[str, Any]:
         "university": "Taibah University",
         "catalog_count": len(SEED_PUBLISHERS),
         "catalog_verified": False,
-        "catalog_disclaimer": "Publisher terms combine real Taibah University, Saudi & global academic venues (plus live DOAJ/Crossref discovery & Taibah OpenAlex counts), while word/turnaround thresholds are illustrative. Always confirm Author Guidelines and DSR approved lists.",
+        "catalog_disclaimer": "Publisher terms combine real Taibah University, Saudi & global academic venues (plus live OpenAlex/DOAJ/Crossref discovery & Taibah OpenAlex counts), while word/turnaround thresholds are illustrative. Always confirm Author Guidelines and DSR approved lists.",
         "weights": WEIGHTS,
         "score_capped_at": SCORE_CAP,
         "highlight_at": HIGHLIGHT_AT,
